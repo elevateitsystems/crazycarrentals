@@ -6,8 +6,8 @@ export default function ContactPage() {
     <>
       <PageHeader
         badge="Contact"
-        title="Talk to a"
-        highlight="real person."
+        title="Contact"
+        highlight="Us"
         description="Questions about a rental or an accident replacement? Call, email or send us a message."
       />
       <ContactSection />

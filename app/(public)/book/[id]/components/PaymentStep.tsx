@@ -2,10 +2,10 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { BadgePercent, ShieldCheck } from "lucide-react";
 import { Notice } from "@/components/Feedback";
-import { useAsync } from "@/hooks/use-async";
-import { bookingsApi } from "@/lib/api/services";
+import { useBookingExtras } from "@/hooks/use-time-slots";
 import type { Estimate, StepProps } from "@/lib/booking";
-import { money } from "@/lib/format";
+import { formatDate, money } from "@/lib/format";
+import { splitTermsLink } from "@/lib/site-settings";
 import { cn } from "@/lib/utils";
 import FormField from "./FormField";
 import PolicyReminders from "./PolicyReminders";
@@ -31,7 +31,7 @@ export default function PaymentStep({ total, estimate, unavailable, estimateRead
   const payNow = data.paymentTiming === "payNow";
   const pathname = usePathname();
   // The discount percentage is owned by the backend; never hardcode it here.
-  const catalog = useAsync(async () => (await bookingsApi.extras()).data, "pay-now-discount");
+  const catalog = useBookingExtras();
   const percent = catalog.data?.discounts?.payNowDiscountPercent ?? (payNow ? estimate?.discountPercentage : undefined) ?? 0;
   const saving = payNow ? estimate?.discount : undefined;
   const optionTotal = payNow ? estimate?.payNowTotal ?? total : estimate?.payAtDeskTotal ?? total;
@@ -192,7 +192,7 @@ export default function PaymentStep({ total, estimate, unavailable, estimateRead
         <Notice kind="info">Your vehicle is held for you. Payment is collected by our team at the desk on pickup.</Notice>
       )}
 
-      <PolicyReminders />
+      <PolicyReminders freeCancellationHours={estimate?.freeCancellationHours} />
 
       <label className="mt-6 flex cursor-pointer items-start gap-3 rounded-xl border border-border bg-muted/40 p-4 text-sm text-foreground">
         <input
@@ -202,10 +202,10 @@ export default function PaymentStep({ total, estimate, unavailable, estimateRead
           onChange={(e) => update({ acceptedTerms: e.target.checked })}
           className="mt-0.5 size-4 shrink-0 accent-[#4f9a0e]"
         />
-        <span>
-          {catalog.data?.terms?.acknowledgement ?? "I acknowledge that I have read, understood and agree to the TasDrive Rentals Terms and Conditions"}{" "}
-          (<Link href="/terms-and-conditions" target="_blank" className="font-semibold underline">view</Link>)
-        </span>
+        <TermsAcknowledgement
+          text={catalog.data?.terms?.acknowledgement || "I acknowledge that I have read, understood and agree to the TasDrive Rentals Terms and Conditions"}
+          updatedAt={catalog.data?.terms?.updatedAt}
+        />
       </label>
 
       <ul className="mt-6 flex flex-wrap gap-x-5 gap-y-2">
@@ -217,5 +217,31 @@ export default function PaymentStep({ total, estimate, unavailable, estimateRead
         ))}
       </ul>
     </StepCard>
+  );
+}
+
+/** The admin's acknowledgement sentence, with "Terms and Conditions" linking to the terms page. */
+function TermsAcknowledgement({ text, updatedAt }: { text: string; updatedAt?: string }) {
+  const [before, phrase, after] = splitTermsLink(text);
+  const link = (label: string) => (
+    <Link href="/terms-and-conditions" target="_blank" rel="noopener" className="font-semibold underline underline-offset-2">
+      {label}
+    </Link>
+  );
+  return (
+    <span>
+      {phrase ? (
+        <>
+          {before}
+          {link(phrase)}
+          {after}
+        </>
+      ) : (
+        <>
+          {text} ({link("Terms and Conditions")})
+        </>
+      )}
+      {updatedAt && <span className="mt-1 block text-xs text-muted-foreground">Terms last updated {formatDate(updatedAt)}</span>}
+    </span>
   );
 }

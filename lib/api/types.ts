@@ -136,17 +136,66 @@ export type Protection = {
 /** Fields sent when creating or updating a protection. */
 export type ProtectionInput = Omit<Protection, "id" | "updatedAt">;
 
+/** The admin-managed airport transfer. Older backends omit `enabled` and the hours. */
+export type AirportTransfer = {
+  enabled?: boolean;
+  name?: string;
+  /** 0 means free. */
+  price?: number;
+  type?: string;
+  description?: string;
+  /** "HH:mm", 24-hour, in Tasmanian time. */
+  availableFrom?: string;
+  availableUntil?: string;
+};
+
+export type CancellationSettings = {
+  freeCancellationHours?: number;
+  /** Plain text; keep its line breaks when shown. */
+  policy?: string;
+};
+
+export type TermsSettings = {
+  acknowledgement?: string;
+  /** Plain text (never HTML); keep its line breaks when shown. Empty until the client enters their own. */
+  content?: string;
+  updatedAt?: string;
+};
+
+/** `GET /settings`: the public site settings the admin manages. */
+export type PublicSettings = {
+  airportTransfer?: AirportTransfer;
+  cancellation?: CancellationSettings;
+  terms?: TermsSettings;
+  [key: string]: unknown;
+};
+
+/** `GET/PATCH /admin/settings`: flat, one field per admin input. */
+export type AdminSettings = {
+  airportTransferEnabled: boolean;
+  airportTransferName: string;
+  airportTransferPrice: number;
+  airportTransferDescription: string;
+  airportTransferStartTime: string;
+  airportTransferEndTime: string;
+  freeCancellationHours: number;
+  cancellationPolicy: string;
+  termsAcknowledgement: string;
+  termsAndConditions: string;
+};
+
 export type ExtrasCatalog = {
   extras: ExtraService[];
   protections?: Protection[];
-  airportShuttle?: { name?: string; price?: number; type?: string; description?: string };
+  airportShuttle?: AirportTransfer;
+  cancellation?: CancellationSettings;
   discounts?: { payNowDiscountPercent?: number; description?: string };
   /** Legacy shared time list. Prefer the separate pickup and return lists below. */
   timeSlots?: string[];
   pickupTimeSlots?: string[];
   returnTimeSlots?: string[];
   company?: { abn?: string; [key: string]: unknown };
-  terms?: { acknowledgement?: string; [key: string]: unknown };
+  terms?: TermsSettings;
 };
 
 export type PaymentOption = "PAY_NOW" | "PAY_AT_DESK";
@@ -171,7 +220,7 @@ export type Payment = {
   updatedAt?: string;
 };
 
-export type BookingPerson = { firstName?: string; lastName?: string; email?: string; phoneNumber?: string };
+export type BookingPerson = { firstName?: string; lastName?: string; email?: string; phoneNumber?: string; residentialAddress?: string | null };
 
 export type PriceLine = { label: string; amount: number };
 
@@ -221,7 +270,8 @@ export type Booking = {
   bookingPersonDetails?: BookingPerson[];
   payments?: Payment[];
   extraServices?: ExtraService[];
-  airportShuttles?: { shuttleService?: boolean; price?: number }[];
+  /** Keeps the name and price the transfer had when this booking was made. */
+  airportShuttles?: { shuttleService?: boolean; price?: number; name?: string | null }[];
   driverInfo?: DriverInfo | null;
   summary?: PriceLine[];
   gstIncluded?: boolean;
@@ -253,6 +303,9 @@ export type BookingSummary = {
 export type Estimate = {
   isAvailable?: boolean;
   unavailableReason?: string | null;
+  /** Booked out for these dates: the car stays listed but can't be selected. */
+  soldOut?: boolean;
+  car?: { soldOut?: boolean; [key: string]: unknown };
   rentalDetails?: { rentalDays?: number };
   pricing?: {
     dailyCarRate?: number;
@@ -264,6 +317,8 @@ export type Estimate = {
     protectionTotal?: number;
     extrasTotal?: number;
     airportShuttlePrice?: number;
+    /** The selected transfer as charged, or null when none is selected. */
+    airportShuttle?: { name?: string; price?: number } | null;
     subtotal?: number;
     discount?: number;
     discountPercentage?: number;
@@ -274,6 +329,14 @@ export type Estimate = {
     summary?: PriceLine[];
     freeCancellationHours?: number;
   };
+  /** null when the car has no assigned driver. */
+  driverInfo?: DriverInfo | null;
+};
+
+/** `data` of `POST /bookings/:id/cancel`. */
+export type CancelResult = {
+  cancellation?: { freeCancellationHours?: number; isFreeCancellation?: boolean; hoursUntilPickup?: number };
+  [key: string]: unknown;
 };
 
 export type TripInput = {
@@ -290,7 +353,7 @@ export type CreateBookingInput = TripInput & {
   acceptedTerms: boolean;
   pickupLocation: string;
   returnLocation: string;
-  bookingPersonDetails: { firstName: string; lastName: string; email: string; phoneNumber: string };
+  bookingPersonDetails: { firstName: string; lastName: string; email: string; phoneNumber: string; residentialAddress: string };
   payment: {
     paymentOption: PaymentOption;
     paymentMethod?: string;

@@ -1,9 +1,12 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowLeft, BadgeCheck, CalendarCheck, MapPin } from "lucide-react";
+import { ArrowLeft, BadgeCheck, MapPin } from "lucide-react";
+import CancellationHighlight from "@/components/CancellationHighlight";
 
+const highlightClass = "flex items-center gap-3 text-[15px] text-secondary-foreground/85";
+
+// The free cancellation perk comes first, from the admin settings (see CancellationHighlight).
 const highlights = [
-  { icon: CalendarCheck, text: "Free cancellation up to 24 hours before pickup" },
   { icon: BadgeCheck, text: "Pay now and save, or pay at the desk" },
   { icon: MapPin, text: "Local Tasmanian team, pickups across the state" },
 ];
@@ -35,8 +38,9 @@ export default function AuthCard({
               Your journey around Tasmania starts here.
             </h2>
             <ul className="mt-8 space-y-4">
+              <CancellationHighlight className={highlightClass} />
               {highlights.map(({ icon: Icon, text }) => (
-                <li key={text} className="flex items-center gap-3 text-[15px] text-secondary-foreground/85">
+                <li key={text} className={highlightClass}>
                   <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/15 text-primary">
                     <Icon className="size-4" aria-hidden />
                   </span>

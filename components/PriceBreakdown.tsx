@@ -45,7 +45,7 @@ export default function PriceBreakdown({ lines, dailyRates, className }: Props) 
         <>
           <div className="border-t border-border pt-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/80">Protection &amp; extras</div>
           {g.addOns.map((l, i) => (
-            <Row key={`a-${l.label}-${i}`} label={l.label} amount={l.amount} />
+            <Row key={`a-${l.label}-${i}`} label={l.label} amount={l.amount} zeroAsFree />
           ))}
         </>
       )}
@@ -60,11 +60,12 @@ export default function PriceBreakdown({ lines, dailyRates, className }: Props) 
   );
 }
 
-function Row({ label, amount }: { label: string; amount: number }) {
+/** `zeroAsFree`: an add-on charged at 0 (e.g. a free airport transfer) reads "Free", not "$0.00". */
+function Row({ label, amount, zeroAsFree = false }: { label: string; amount: number; zeroAsFree?: boolean }) {
   return (
     <div className="flex justify-between gap-3 text-muted-foreground">
       <dt>{label}</dt>
-      <dd className={cn("shrink-0 font-medium", amount < 0 ? "text-green-700" : "text-foreground")}>{money(amount)}</dd>
+      <dd className={cn("shrink-0 font-medium", amount < 0 ? "text-green-700" : "text-foreground")}>{zeroAsFree && amount === 0 ? "Free" : money(amount)}</dd>
     </div>
   );
 }

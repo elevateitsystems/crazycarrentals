@@ -72,6 +72,18 @@ export function enumLabel(value?: string | null) {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
+/** Vehicle category as customers read it: "Sedan", "SUV", "7 Seater". */
+export function carTypeLabel(value?: string | null) {
+  if (!value) return "";
+  const key = value.replace(/[\s-]+/g, "_").toUpperCase();
+  if (key === "SUV" || key === "SUVS") return "SUV";
+  if (key === "SEVEN_SEATER" || key === "7_SEATER") return "7 Seater";
+  return value
+    .replace(/[_-]+/g, " ")
+    .toLowerCase()
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
 /** A real instant (createdAt, holdExpiresAt, payment updates) in the viewer's local time. */
 export function formatTimestamp(value: unknown) {
   if (typeof value !== "string" || !value) return "—";

@@ -8,7 +8,7 @@ import { toList } from "@/lib/api/client";
 import { carsApi } from "@/lib/api/services";
 import type { Car as ApiCar } from "@/lib/api/types";
 import { toCar } from "@/lib/cars";
-import { enumLabel } from "@/lib/format";
+import { carTypeLabel } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 /** Fleet grid with car-type chips. Chips come from the cars the backend returns, not a hardcoded list. */
@@ -24,8 +24,6 @@ export default function FleetBrowser({ limit = 100, className }: { limit?: numbe
 
   if (loading) return <CardGridSkeleton label="Loading vehicles…" className="mt-8 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4" />;
   if (error) return <ErrorState message={error} onRetry={reload} />;
-
-  const countFor = (type: string) => (type === "All" ? (data ?? []).length : (data ?? []).filter((c) => c.carType === type).length);
 
   return (
     <div className={className}>
@@ -46,10 +44,7 @@ export default function FleetBrowser({ limit = 100, className }: { limit?: numbe
                     : "border-border bg-white text-foreground hover:border-foreground/30 hover:bg-muted"
                 )}
               >
-                {type === "All" ? "All vehicles" : enumLabel(type)}
-                <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums", selected ? "bg-primary text-secondary" : "bg-muted text-muted-foreground")}>
-                  {countFor(type)}
-                </span>
+                {type === "All" ? "All vehicles" : carTypeLabel(type)}
               </button>
             );
           })}

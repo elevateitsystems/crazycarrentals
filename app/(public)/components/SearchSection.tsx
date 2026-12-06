@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { slotLabel, useBookingExtras, useTimeSlots } from "@/hooks/use-time-slots";
 import { RENTAL_LOCATION_LABEL } from "@/lib/locations";
-import { money } from "@/lib/format";
+import { transferHoursText, transferOffered, transferPriceLabel, transferUnavailableText, withinTransferHours } from "@/lib/site-settings";
 import { cn } from "@/lib/utils";
 
 const fields = [
@@ -42,10 +42,36 @@ type Field = (typeof fields)[number];
 export default function SearchSection() {
   const [sameLocation, setSameLocation] = useState(true);
   const [airportShuttle, setAirportShuttle] = useState(false);
+  const [transferNotice, setTransferNotice] = useState<string | null>(null);
+  const [pickupTime, setPickupTime] = useState("");
+  const [returnTime, setReturnTime] = useState("");
+  const [sameReturnTime, setSameReturnTime] = useState(false);
   const router = useRouter();
   const { pickupTimes, returnTimes } = useTimeSlots();
   const { data: catalog } = useBookingExtras();
   const airportTransfer = catalog?.airportShuttle;
+  // Admin-managed: hidden when switched off, disabled for pickup times outside its hours.
+  const showTransfer = transferOffered(airportTransfer);
+  const transferInHours = withinTransferHours(airportTransfer, pickupTime);
+  const transferHours = transferHoursText(airportTransfer);
+  const transferPrice = transferPriceLabel(airportTransfer?.price);
+
+  const changePickupTime = (time: string) => {
+    setPickupTime(time);
+    if (sameReturnTime) setReturnTime(time);
+    if (airportShuttle && !withinTransferHours(airportTransfer, time)) {
+      setAirportShuttle(false);
+      if (showTransfer) setTransferNotice(`${transferUnavailableText(airportTransfer)} It has been unticked.`);
+    }
+  };
+  const toggleSameReturnTime = (checked: boolean) => {
+    setSameReturnTime(checked);
+    if (checked) setReturnTime(pickupTime);
+  };
+  const toggleTransfer = (checked: boolean) => {
+    setAirportShuttle(checked);
+    setTransferNotice(null);
+  };
   const today = new Date().toLocaleDateString("en-CA"); // YYYY-MM-DD in the visitor's timezone
 
   // Hands the trip details to /rent-a-car, which queries the backend's availability search.
@@ -57,7 +83,12 @@ export default function SearchSection() {
       if (typeof value === "string" && value) params.set(key, value);
     }
     if (sameLocation && params.get("pickupLocation")) params.set("returnLocation", params.get("pickupLocation")!);
-    if (airportShuttle) params.set("airportShuttle", "1");
+    if (sameReturnTime) {
+      params.set("returnTime", params.get("pickupTime") ?? "");
+      params.set("sameReturnTime", "1");
+    }
+    // Never pass on a transfer that is switched off or outside its hours.
+    if (airportShuttle && showTransfer && withinTransferHours(airportTransfer, params.get("pickupTime"))) params.set("airportShuttle", "1");
     router.push(`/rent-a-car?${params}`);
   };
 
@@ -67,22 +98,7 @@ export default function SearchSection() {
         {f.label}
       </Label>
       {f.type === "time" ? (
-        <select
-          id={f.id}
-          name={f.id}
-          required
-          defaultValue=""
-          className={`${inputStyles} w-full border bg-white outline-none focus-visible:ring-3 [&:invalid]:text-neutral-400`}
-        >
-          <option value="" disabled>
-            Select time
-          </option>
-          {(f.id === "pickupTime" ? pickupTimes : returnTimes).map((t) => (
-            <option key={t} value={t}>
-              {slotLabel(t)}
-            </option>
-          ))}
-        </select>
+        renderTime(f.id)
       ) : (
       <Input
         id={f.id}
@@ -99,6 +115,48 @@ export default function SearchSection() {
     </div>
   );
   const byId = (id: Field["id"]) => fields.find((f) => f.id === id)!;
+
+  function renderTime(id: "pickupTime" | "returnTime") {
+    const isPickup = id === "pickupTime";
+    const locked = !isPickup && sameReturnTime;
+    const options = isPickup ? pickupTimes : returnTimes;
+    // A locked return time mirrors the pickup time, even if the return list doesn't contain it.
+    const shown = locked && pickupTime && !options.includes(pickupTime) ? [pickupTime, ...options] : options;
+    return (
+      <>
+        <select
+          id={id}
+          // A disabled field isn't submitted, so a locked return time is sent from handleSubmit instead.
+          name={locked ? undefined : id}
+          required
+          disabled={locked}
+          value={isPickup ? pickupTime : returnTime}
+          onChange={(e) => (isPickup ? changePickupTime(e.target.value) : setReturnTime(e.target.value))}
+          className={`${inputStyles} w-full border bg-white outline-none focus-visible:ring-3 disabled:cursor-not-allowed disabled:opacity-70 [&:invalid]:text-neutral-400`}
+        >
+          <option value="" disabled>
+            Select time
+          </option>
+          {shown.map((t) => (
+            <option key={t} value={t}>
+              {slotLabel(t)}
+            </option>
+          ))}
+        </select>
+        {!isPickup && (
+          <label className="mt-1 flex cursor-pointer items-center gap-2 text-[13px] font-medium text-foreground">
+            <input
+              type="checkbox"
+              checked={sameReturnTime}
+              onChange={(e) => toggleSameReturnTime(e.target.checked)}
+              className="size-4 accent-[#4f9a0e]"
+            />
+            Return at the same time
+          </label>
+        )}
+      </>
+    );
+  }
 
   return (
     <section className="bg-background pb-12 pt-7 sm:pb-16 sm:pt-9 lg:pb-20">
@@ -117,14 +175,39 @@ export default function SearchSection() {
                 Return to same location
               </Label>
             </div>
-            <div className="flex items-center gap-3">
-              <Switch id="airportShuttle" checked={airportShuttle} onCheckedChange={setAirportShuttle} className="data-[state=checked]:bg-[#86d72f]" />
-              <Label htmlFor="airportShuttle" className="text-sm font-medium">
-                {airportTransfer?.name ?? "Airport transfer"}
-              </Label>
-              {airportTransfer?.price != null && <span className="text-sm text-muted-foreground">{money(airportTransfer.price)}</span>}
-            </div>
-            {airportTransfer?.description && <p className="basis-full pl-9 text-xs text-muted-foreground">{airportTransfer.description}</p>}
+            {showTransfer && (
+              <>
+                <div className="flex items-center gap-3">
+                  <Switch
+                    id="airportShuttle"
+                    checked={airportShuttle}
+                    disabled={!transferInHours}
+                    onCheckedChange={toggleTransfer}
+                    aria-describedby={transferHours ? "airportShuttle-hours" : undefined}
+                    className="data-[state=checked]:bg-[#86d72f]"
+                  />
+                  <Label htmlFor="airportShuttle" className="text-sm font-medium">
+                    {airportTransfer.name ?? "Airport transfer"}
+                  </Label>
+                  {transferPrice && <span className="text-sm text-muted-foreground">{transferPrice}</span>}
+                </div>
+                {(airportTransfer.description || transferHours) && (
+                  <div className="basis-full space-y-0.5 pl-9 text-xs text-muted-foreground">
+                    {airportTransfer.description && <p>{airportTransfer.description}</p>}
+                    {transferHours && (
+                      <p id="airportShuttle-hours" className={cn(!transferInHours && "font-medium text-destructive")}>
+                        {transferInHours ? transferHours : `Not available for a ${pickupTime} pickup. ${transferHours}.`}
+                      </p>
+                    )}
+                  </div>
+                )}
+                {transferNotice && (
+                  <p role="status" className="basis-full pl-9 text-xs font-medium text-foreground">
+                    {transferNotice}
+                  </p>
+                )}
+              </>
+            )}
           </div>
 
           <div className="space-y-6 p-5 sm:p-8">
