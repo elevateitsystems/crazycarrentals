@@ -1,5 +1,5 @@
 import type { Car as ApiCar } from "@/lib/api/types";
-import { carImage, carName, enumLabel } from "@/lib/format";
+import { carImage, carName, carTypeLabel, enumLabel } from "@/lib/format";
 import type { Car } from "@/components/CarCard";
 
 export function publicMileage(car: ApiCar) {
@@ -15,7 +15,7 @@ export function toCar(car: ApiCar): Car {
   return {
     id: car.id,
     name: carName(car),
-    category: enumLabel(car.carType) || "Vehicle",
+    category: carTypeLabel(car.carType) || "Vehicle",
     type: car.carType ?? "",
     image: carImage(car) ?? "",
     price: Number.isFinite(price) ? price : 0,

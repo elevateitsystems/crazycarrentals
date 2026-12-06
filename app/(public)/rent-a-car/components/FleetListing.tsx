@@ -8,7 +8,7 @@ import { toList } from "@/lib/api/client";
 import { carsApi } from "@/lib/api/services";
 import type { Car as ApiCar } from "@/lib/api/types";
 import { toCar } from "@/lib/cars";
-import { enumLabel } from "@/lib/format";
+import { carTypeLabel } from "@/lib/format";
 import { X } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -27,7 +27,7 @@ export default function FleetListing() {
 
   // Trip details from the reservation form; when present the backend's availability search is used.
   const trip = useMemo(() => {
-    const keys = ["pickupLocation", "pickupDate", "pickupTime", "returnDate", "returnTime", "age", "returnLocation", "airportShuttle", "transmission", "fuelType", "brand", "searchTerm", "minPrice", "maxPrice"] as const;
+    const keys = ["pickupLocation", "pickupDate", "pickupTime", "returnDate", "returnTime", "age", "returnLocation", "airportShuttle", "sameReturnTime", "transmission", "fuelType", "brand", "searchTerm", "minPrice", "maxPrice"] as const;
     const out: Record<string, string> = {};
     for (const k of keys) {
       const v = params.get(k);
@@ -40,8 +40,10 @@ export default function FleetListing() {
   const carType = params.get("carType") ?? undefined;
 
   const [sortBy, sortOrder] = sort.split(":");
-  const { airportShuttle: _a, ...searchTrip } = trip; // airportShuttle is sent to estimates, not vehicle search
+  // airportShuttle and sameReturnTime are carried to the booking page, not sent to the vehicle search.
+  const { airportShuttle: _a, sameReturnTime: _s, ...searchTrip } = trip;
   void _a;
+  void _s;
   const query = {
     ...(hasTrip ? searchTrip : {}),
     carType,
@@ -70,10 +72,10 @@ export default function FleetListing() {
             {carType && (
               <Link
                 href="/rent-a-car"
-                aria-label={`Remove ${enumLabel(carType)} filter`}
+                aria-label={`Remove ${carTypeLabel(carType)} filter`}
                 className="inline-flex items-center gap-1.5 rounded-full bg-secondary px-3 py-1 text-xs font-semibold text-primary transition-opacity hover:opacity-85"
               >
-                {enumLabel(carType)} <X className="size-3.5" aria-hidden />
+                {carTypeLabel(carType)} <X className="size-3.5" aria-hidden />
               </Link>
             )}
           </div>

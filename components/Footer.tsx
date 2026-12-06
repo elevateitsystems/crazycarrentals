@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 
 import FooterAbn from "@/components/FooterAbn";
+import { BUSINESS_FACEBOOK_URL, BUSINESS_INSTAGRAM_URL } from "@/lib/business";
 import { contactInfo } from "@/lib/contact";
 
 type FooterLink = { label: string; href: string };
@@ -40,28 +41,17 @@ const svg = { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", stroke
 const socials = [
   {
     name: "Facebook",
-    href: "https://facebook.com",
+    href: BUSINESS_FACEBOOK_URL,
     icon: <path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z" />,
   },
   {
     name: "Instagram",
-    href: "https://instagram.com",
+    href: BUSINESS_INSTAGRAM_URL,
     icon: (
       <>
         <rect x="3" y="3" width="18" height="18" rx="5" />
         <circle cx="12" cy="12" r="4" />
         <path d="M17.5 6.5h.01" />
-      </>
-    ),
-  },
-  {
-    name: "LinkedIn",
-    href: "https://linkedin.com",
-    icon: (
-      <>
-        <path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-4 0v7h-4v-7a6 6 0 0 1 6-6z" />
-        <rect x="2" y="9" width="4" height="12" />
-        <circle cx="4" cy="4" r="2" />
       </>
     ),
   },
@@ -140,7 +130,7 @@ export default function Footer() {
                     href={social.href}
                     target="_blank"
                     rel="noopener noreferrer"
-                    aria-label={social.name}
+                    aria-label={`TasDrive Rentals on ${social.name} (opens in a new tab)`}
                     className="flex size-10 items-center justify-center rounded-full border border-secondary-foreground/20 text-secondary-foreground/80 transition-all hover:-translate-y-0.5 hover:border-primary hover:bg-primary hover:text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                   >
                     <svg {...svg} className="size-[18px]" aria-hidden>{social.icon}</svg>

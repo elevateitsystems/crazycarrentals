@@ -1,6 +1,8 @@
 import { request } from "@/lib/api/client";
 import type {
+  AdminSettings,
   Booking,
+  CancelResult,
   BookingSummary,
   Car,
   CreateBookingInput,
@@ -13,6 +15,7 @@ import type {
   Protection,
   ProtectionInput,
   ExtrasCatalog,
+  PublicSettings,
   TripInput,
   User,
 } from "@/lib/api/types";
@@ -64,7 +67,12 @@ export const bookingsApi = {
   mine: () => request<Booking[]>("/bookings/my-bookings"),
   mineById: (id: string, email?: string) => request<Booking>(`/bookings/my-bookings/${id}`, { query: { email } }),
   /** A signed-in renter is identified by their token; a guest must send the booking email. */
-  cancel: (id: string, body: { reason?: string; email?: string }) => request<unknown>(`/bookings/${id}/cancel`, { method: "POST", body }),
+  cancel: (id: string, body: { reason?: string; email?: string }) => request<CancelResult>(`/bookings/${id}/cancel`, { method: "POST", body }),
+};
+
+export const settingsApi = {
+  /** Airport transfer, cancellation policy and terms. `GET /bookings/extras` carries the same objects. */
+  get: () => request<PublicSettings>("/settings"),
 };
 
 export const paymentsApi = {
@@ -126,4 +134,9 @@ export const adminApi = {
   deleteProtection: (id: string) => request<unknown>(`/admin/protections/delete/${id}`, { ...admin, method: "DELETE" }),
 
   paymentConfig: () => request<{ publishableKey?: string }>("/payments/config", admin),
+
+  /** Site settings (airport transfer, cancellation policy, terms). */
+  settings: () => request<AdminSettings>("/admin/settings", admin),
+  /** Send only the changed fields; the backend requires at least one. */
+  updateSettings: (body: Partial<AdminSettings>) => request<AdminSettings>("/admin/settings", { ...admin, method: "PATCH", body }),
 };

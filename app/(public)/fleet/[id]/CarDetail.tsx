@@ -8,9 +8,10 @@ import CarImage from "@/components/CarImage";
 import BrandLoader from "@/components/BrandLoader";
 import { ErrorState } from "@/components/Feedback";
 import { useAsync } from "@/hooks/use-async";
+import { useCancellationPolicy } from "@/hooks/use-time-slots";
 import { carsApi } from "@/lib/api/services";
 import { publicMileage } from "@/lib/cars";
-import { carImages, carName, enumLabel, money } from "@/lib/format";
+import { carImages, carName, carTypeLabel, enumLabel, money } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 export default function CarDetail({ id }: { id: string }) {
@@ -29,6 +30,7 @@ export default function CarDetail({ id }: { id: string }) {
     : undefined;
   const { data, error, loading, reload } = useAsync(async () => (await carsApi.get(id, tripQuery)).data, `${id}:${params.toString()}`);
   const [selected, setSelected] = useState(0);
+  const { summary: cancellation } = useCancellationPolicy();
 
   if (loading) return <BrandLoader label="Loading vehicle…" />;
   if (error || !data) {
@@ -66,7 +68,7 @@ export default function CarDetail({ id }: { id: string }) {
           <div className="min-w-0 lg:col-start-1">
             <div className="relative aspect-4/3 overflow-hidden rounded-3xl bg-[#eef0ec] shadow-[0_30px_60px_-34px_rgba(17,21,18,0.4)] ring-1 ring-black/5">
               <CarImage src={gallery[Math.min(selected, gallery.length - 1)]} alt={carName(car)} />
-              {soldOut && <span className="absolute left-4 top-4 rounded-full bg-foreground px-3 py-1 text-xs font-bold uppercase tracking-wider text-background">Sold out</span>}
+              {soldOut && <span className="absolute left-4 top-4 rounded-full bg-foreground px-3 py-1 text-xs font-bold uppercase tracking-wider text-background">Sold Out</span>}
             </div>
             {gallery.length > 1 && (
               <div className="mt-3 flex gap-2.5 overflow-x-auto pb-1">
@@ -90,7 +92,7 @@ export default function CarDetail({ id }: { id: string }) {
           </div>
 
           <aside className="rounded-3xl border border-border bg-white p-6 shadow-[0_24px_50px_-30px_rgba(17,21,18,0.35)] sm:p-7 lg:col-start-2 lg:row-start-1 lg:self-start lg:sticky lg:top-24">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#4f9a0e]">{enumLabel(car.carType)}</p>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#4f9a0e]">{carTypeLabel(car.carType)}</p>
             <h1 className="mt-1 text-3xl font-bold leading-tight tracking-tight text-foreground">{carName(car)}</h1>
             <div className="mt-5 flex items-end justify-between gap-4 rounded-2xl bg-secondary px-5 py-4 text-secondary-foreground">
               <div>
@@ -100,7 +102,15 @@ export default function CarDetail({ id }: { id: string }) {
                   <span className="text-sm text-secondary-foreground/60">/day</span>
                 </p>
               </div>
-              <span className="mb-1 text-right text-xs leading-5 text-secondary-foreground/60">GST included.<br />Free cancellation up to 24 hrs before pickup.</span>
+              <span className="mb-1 text-right text-xs leading-5 text-secondary-foreground/60">
+                GST included.
+                {cancellation && (
+                  <>
+                    <br />
+                    {cancellation}
+                  </>
+                )}
+              </span>
             </div>
 
             <dl className="mt-5 grid grid-cols-2 gap-2.5">
@@ -136,7 +146,7 @@ export default function CarDetail({ id }: { id: string }) {
 
             {soldOut ? (
               <button type="button" disabled className="mt-6 inline-flex h-12 w-full cursor-not-allowed items-center justify-center rounded-xl bg-muted text-sm font-semibold text-muted-foreground">
-                Sold out
+                Sold Out
               </button>
             ) : (
               <Link

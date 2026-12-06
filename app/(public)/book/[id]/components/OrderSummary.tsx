@@ -1,3 +1,5 @@
+"use client";
+
 import { Card, CardContent } from "@/components/ui/card";
 import { Spinner } from "@/components/ui/spinner";
 import CarImage from "@/components/CarImage";
@@ -5,6 +7,7 @@ import type { Car } from "@/components/CarCard";
 import type { Estimate } from "@/lib/booking";
 import { money } from "@/lib/format";
 import PriceBreakdown from "@/components/PriceBreakdown";
+import { useCancellationPolicy } from "@/hooks/use-time-slots";
 import InfoNote from "./InfoNote";
 
 type Props = {
@@ -17,6 +20,8 @@ type Props = {
 };
 
 export default function OrderSummary({ car, estimate, estimating, error, hasDates, protectionName }: Props) {
+  // From the admin settings; the estimate's hours cover backends that don't send the settings yet.
+  const { summary: cancellation } = useCancellationPolicy(estimate?.freeCancellationHours);
   return (
     <Card className="gap-0 rounded-2xl border-border py-0 shadow-md lg:sticky lg:top-6">
       <CardContent className="p-6">
@@ -58,7 +63,7 @@ export default function OrderSummary({ car, estimate, estimating, error, hasDate
         )}
         {error && <p className="mt-2 text-[13px] text-destructive">{error}</p>}
 
-        <InfoNote className="mt-3.5">Free cancellation up to 24hrs before pickup</InfoNote>
+        {cancellation && <InfoNote className="mt-3.5">{cancellation}</InfoNote>}
       </CardContent>
     </Card>
   );

@@ -12,6 +12,10 @@ export const BUSINESS_HOURS = [
 ];
 export const BUSINESS_HOURS_SUMMARY = "Mon–Fri 8:00am–5:00pm, Sat 9:00am–3:00pm, Sun 9:00am–2:00pm";
 
+// TODO(client): replace with the client's exact Facebook and Instagram page URLs (not yet supplied).
+export const BUSINESS_FACEBOOK_URL = "https://facebook.com";
+export const BUSINESS_INSTAGRAM_URL = "https://instagram.com";
+
 export const DIRECTIONS_URL = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(BUSINESS_ADDRESS)}`;
 
 /** Coordinates of the branch (geocoded from the address with OpenStreetMap). Used for the key-free map embed. */

@@ -14,8 +14,9 @@ import { Label } from "@/components/ui/label";
 import { useBusy } from "@/hooks/use-busy";
 import { useConfirm } from "@/hooks/use-confirm";
 import { useAsync } from "@/hooks/use-async";
+import { useCancellationPolicy } from "@/hooks/use-time-slots";
 import { bookingsApi } from "@/lib/api/services";
-import { bookingReference, bookingTotal, canCancel, latestPayment } from "@/lib/booking";
+import { bookingReference, bookingTotal, bookingTransfer, canCancel, latestPayment } from "@/lib/booking";
 import { carImage, carName, enumLabel, formatDateTime, formatTimestamp, money } from "@/lib/format";
 
 function Detail({ id }: { id: string }) {
@@ -25,15 +26,24 @@ function Detail({ id }: { id: string }) {
   const [guard, working] = useBusy();
   const [cancelling, setCancelling] = useState(false); // only while the request is in flight, not while confirming
   const [result, setResult] = useState<{ kind: "success" | "error"; text: string } | null>(null);
+  const { summary: cancellationSummary, policy: cancellationPolicy } = useCancellationPolicy();
 
   const cancel = () =>
     guard(async () => {
-      if (!(await confirm({ title: "Cancel this booking?", description: "Free cancellation applies up to 24 hours before pickup.", confirmLabel: "Cancel booking" }))) return;
+      if (!(await confirm({ title: "Cancel this booking?", description: cancellationSummary ?? "Our cancellation policy applies.", confirmLabel: "Cancel booking" }))) return;
       setResult(null);
       setCancelling(true);
       try {
         const res = await bookingsApi.cancel(id, { reason: reason.trim() || "Cancelled by customer" });
-        setResult({ kind: "success", text: res.message ?? "Your booking has been cancelled." });
+        // The window is counted from the pickup date and time in Tasmanian time.
+        const c = res.data?.cancellation;
+        const windowNote =
+          c?.isFreeCancellation === true
+            ? " This was a free cancellation."
+            : c?.isFreeCancellation === false && c.freeCancellationHours != null
+              ? ` This was within ${c.freeCancellationHours} hours of pickup, so it is outside the free cancellation window.`
+              : "";
+        setResult({ kind: "success", text: `${res.message ?? "Your booking has been cancelled."}${windowNote}` });
         reload();
       } catch (err) {
         setResult({ kind: "error", text: err instanceof Error ? err.message : "Could not cancel the booking." });
@@ -45,7 +55,7 @@ function Detail({ id }: { id: string }) {
   const payment = b ? latestPayment(b) : undefined;
   const card = payment?.cardLast4 ? `${enumLabel(payment.cardBrand ?? "Card")} •••• ${payment.cardLast4}` : payment?.paymentMethod;
   const extras = b?.extraServices?.map((e) => e.name).filter(Boolean) ?? [];
-  const shuttle = b?.airportShuttles?.some((x) => x.shuttleService);
+  const transfer = b ? bookingTransfer(b) : null;
   const specs = b?.car
     ? [
         b.car.carType && enumLabel(b.car.carType),
@@ -119,11 +129,11 @@ function Detail({ id }: { id: string }) {
                       </li>
                     ))}
                   </ol>
-                  {(extras.length > 0 || shuttle) && (
+                  {(extras.length > 0 || transfer) && (
                     <div className="mt-6 border-t border-border pt-4">
                       <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Extras</p>
                       <div className="mt-2 flex flex-wrap gap-2">
-                        {[...extras, ...(shuttle ? ["Airport transfer"] : [])].map((x) => (
+                        {[...extras, ...(transfer ? [transfer.name || "Airport transfer"] : [])].map((x) => (
                           <span key={x} className="rounded-full bg-muted px-3 py-1 text-xs font-medium">{x}</span>
                         ))}
                       </div>
@@ -134,7 +144,7 @@ function Detail({ id }: { id: string }) {
                 {canCancel(b.status) && (
                   <div className="space-y-3 rounded-2xl border border-destructive/20 bg-card p-6 shadow-sm">
                     <h2 className="text-base font-semibold">Need to cancel?</h2>
-                    <p className="text-sm text-muted-foreground">Free cancellation applies up to 24 hours before pickup.</p>
+                    {cancellationPolicy && <p className="whitespace-pre-line text-sm text-muted-foreground">{cancellationPolicy}</p>}
                     <div className="space-y-2">
                       <Label htmlFor="reason">Reason (optional)</Label>
                       <Input id="reason" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Changed plans" className="h-11 rounded-xl" />

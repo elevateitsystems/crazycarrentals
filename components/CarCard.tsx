@@ -39,7 +39,7 @@ export default function CarCard({ car, trip }: { car: Car; trip?: Record<string,
       {/* The whole image is a link to the details page. */}
       <Link href={detailsHref} aria-label={`View details for ${car.name}`} className="relative block aspect-[4/3] overflow-hidden bg-[#eef0ec] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary">
         <CarImage src={car.image} alt={car.name} className="transition-transform duration-500 group-hover:scale-105" />
-        {car.soldOut && <span className="absolute left-3 top-3 rounded-full bg-foreground px-3 py-1 text-xs font-bold uppercase tracking-wider text-background">Sold out</span>}
+        {car.soldOut && <span className="absolute left-3 top-3 rounded-full bg-foreground px-3 py-1 text-xs font-bold uppercase tracking-wider text-background">Sold Out</span>}
       </Link>
 
       <div className="flex flex-1 flex-col p-5">
@@ -77,8 +77,8 @@ export default function CarCard({ car, trip }: { car: Car; trip?: Record<string,
             View Details
           </Link>
           {car.soldOut ? (
-            <button type="button" disabled className="h-11 cursor-not-allowed rounded-xl bg-muted text-sm font-semibold text-muted-foreground">
-              Sold out
+            <button type="button" disabled aria-label={`${car.name} is sold out for these dates`} className="h-11 cursor-not-allowed rounded-xl bg-muted text-sm font-semibold text-muted-foreground">
+              Sold Out
             </button>
           ) : (
             <Link
