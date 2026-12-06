@@ -12,6 +12,8 @@ export type BookingData = {
   pickupTime: string;
   returnDate: string;
   returnTime: string;
+  /** "Return at the same time": keeps returnTime equal to pickupTime. */
+  sameReturnTime: boolean;
   extras: string[];
   /** Chosen protection package: "standard" (included) or a backend protection id, which is also sent in `extras`. */
   protection: string;
@@ -21,6 +23,7 @@ export type BookingData = {
   lastName: string;
   email: string;
   phone: string;
+  residentialAddress: string;
   paymentTiming: "payNow" | "payDesk";
   paymentMethod: "Credit Card" | "Debit Card";
   street: string;
@@ -30,15 +33,19 @@ export type BookingData = {
   acceptedTerms: boolean;
 };
 
+export const RESIDENTIAL_ADDRESS_MAX = 300;
+
 export function initialBooking(prefill: URLSearchParams | null): BookingData {
   const get = (k: string) => prefill?.get(k) ?? "";
+  const sameReturnTime = get("sameReturnTime") === "1";
   return {
     pickupLocation: get("pickupLocation") || RENTAL_LOCATION_LABEL,
     returnLocation: get("returnLocation"),
     pickupDate: get("pickupDate"),
     pickupTime: get("pickupTime"),
     returnDate: get("returnDate"),
-    returnTime: get("returnTime"),
+    returnTime: sameReturnTime ? get("pickupTime") : get("returnTime"),
+    sameReturnTime,
     extras: [],
     protection: STANDARD_TIER.id,
     protectionName: STANDARD_TIER.name,
@@ -47,6 +54,7 @@ export function initialBooking(prefill: URLSearchParams | null): BookingData {
     lastName: "",
     email: "",
     phone: "",
+    residentialAddress: "",
     paymentTiming: "payNow",
     paymentMethod: "Credit Card",
     street: "",
@@ -85,7 +93,13 @@ export function toCreateInput(carId: string, d: BookingData): CreateBookingInput
     acceptedTerms: d.acceptedTerms,
     pickupLocation: d.pickupLocation,
     returnLocation: d.returnLocation || d.pickupLocation,
-    bookingPersonDetails: { firstName: d.firstName, lastName: d.lastName, email: d.email, phoneNumber: d.phone },
+    bookingPersonDetails: {
+      firstName: d.firstName,
+      lastName: d.lastName,
+      email: d.email,
+      phoneNumber: d.phone,
+      residentialAddress: d.residentialAddress.trim(),
+    },
     payment: payNow
       ? {
           paymentOption: "PAY_NOW",
@@ -116,12 +130,18 @@ export type Estimate = {
   /** The rate charged for each night: it differs between dates when calendar date prices are set. */
   dailyRates: DailyRate[];
   gstIncluded?: boolean;
+  /** The admin's free cancellation window, as applied to this estimate. */
+  freeCancellationHours?: number;
   available: boolean;
   unavailableReason?: string | null;
+  soldOut: boolean;
 };
+
+export const SOLD_OUT_MESSAGE = "Sold Out: this vehicle can't be booked for these dates.";
 
 export function readEstimate(raw: ApiEstimate | null | undefined): Estimate {
   const pricing = raw?.pricing;
+  const soldOut = raw?.soldOut === true || raw?.car?.soldOut === true;
   return {
     lines: (pricing?.summary ?? []).filter((l) => typeof l?.amount === "number"),
     total: pricing?.totalPrice,
@@ -133,8 +153,10 @@ export function readEstimate(raw: ApiEstimate | null | undefined): Estimate {
     vehicleTotal: pricing?.baseCarPrice,
     dailyRates: (pricing?.dailyRates ?? []).filter((d) => d && typeof d.date === "string" && typeof d.price === "number"),
     gstIncluded: pricing?.gstIncluded,
-    available: raw?.isAvailable !== false,
-    unavailableReason: raw?.unavailableReason,
+    freeCancellationHours: pricing?.freeCancellationHours,
+    available: raw?.isAvailable !== false && !soldOut,
+    unavailableReason: raw?.unavailableReason ?? (soldOut ? SOLD_OUT_MESSAGE : null),
+    soldOut,
   };
 }
 
@@ -172,6 +194,11 @@ export function bookingCustomer(b: Booking): string {
   const person = b.bookingPersonDetails?.[0];
   const fromPerson = person ? [person.firstName, person.lastName].filter(Boolean).join(" ") : "";
   return b.customer?.name || fromPerson || b.user?.name || b.customer?.email || person?.email || "";
+}
+
+/** The airport transfer on a booking, with the name and price it was booked at. */
+export function bookingTransfer(b: Booking) {
+  return b.airportShuttles?.find((s) => s.shuttleService) ?? null;
 }
 
 export function bookingEmail(b: Booking): string | undefined {

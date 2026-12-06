@@ -10,7 +10,7 @@ import { useAsync } from "@/hooks/use-async";
 import { toList } from "@/lib/api/client";
 import { carsApi } from "@/lib/api/services";
 import type { Car } from "@/lib/api/types";
-import { carImage, carName, enumLabel } from "@/lib/format";
+import { carImage, carName, carTypeLabel } from "@/lib/format";
 
 type Category = { type: string; representative: Car; count: number };
 
@@ -58,16 +58,16 @@ export default function VehicleTypes({ className }: { className?: string }) {
             <div className="relative aspect-[4/3] overflow-hidden bg-linear-to-b from-[#f4f6f2] to-[#e9ede5]">
               <CarImage
                 src={carImage(representative)}
-                alt={`${enumLabel(type)}: ${carName(representative)}`}
+                alt={`${carTypeLabel(type)}: ${carName(representative)}`}
                 className="transition-transform duration-500 group-hover:scale-105"
               />
             </div>
             <div className="flex flex-1 items-center justify-between gap-4 p-5">
               <div className="min-w-0">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#4f9a0e]">{enumLabel(type)}</p>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#4f9a0e]">{carTypeLabel(type)}</p>
                 <h3 className="mt-1 truncate text-lg font-semibold leading-tight tracking-tight text-foreground">{carName(representative)}</h3>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  {count > 1 ? `+ ${count - 1} more ${enumLabel(type).toLowerCase()}` : `1 ${enumLabel(type).toLowerCase()} available`}
+                  {count > 1 ? `+ ${count - 1} more in this category` : "1 vehicle available"}
                 </p>
               </div>
               <span

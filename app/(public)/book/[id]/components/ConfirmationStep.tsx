@@ -9,13 +9,26 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import type { Car } from "@/components/CarCard";
 import type { Booking } from "@/lib/api/types";
-import { bookingReference, latestPayment, type BookingData } from "@/lib/booking";
+import { bookingReference, bookingTransfer, latestPayment, type BookingData } from "@/lib/booking";
+import { useCancellationPolicy } from "@/hooks/use-time-slots";
 import { enumLabel, formatDateTime, money } from "@/lib/format";
+import { transferPriceLabel } from "@/lib/site-settings";
 import { cn } from "@/lib/utils";
 
-type Props = { car: Car; data: BookingData; booking: Booking };
+type Props = { car: Car; data: BookingData; booking: Booking; freeCancellationHours?: number };
 
-export default function ConfirmationStep({ car, data, booking }: Props) {
+// Shows the same information as the confirmation email: reference, vehicle, pick-up/return, price summary, total,
+// payment option/status, renter details (with residential address) and the cancellation policy.
+export default function ConfirmationStep({ car, data, booking, freeCancellationHours }: Props) {
+  const { policy } = useCancellationPolicy(freeCancellationHours);
+  const person = booking.bookingPersonDetails?.[0];
+  const renter = {
+    name: [person?.firstName ?? data.firstName, person?.lastName ?? data.lastName].filter(Boolean).join(" "),
+    email: person?.email ?? data.email,
+    phone: person?.phoneNumber ?? data.phone,
+    address: person?.residentialAddress || data.residentialAddress.trim(),
+  };
+  const transfer = bookingTransfer(booking);
   const reference = bookingReference(booking);
   const status = booking.status;
   const payment = latestPayment(booking);
@@ -30,11 +43,20 @@ export default function ConfirmationStep({ car, data, booking }: Props) {
   const meta = [
     { label: "Pickup", value: pickup },
     { label: "Return", value: ret },
-    { label: "Location", value: data.pickupLocation },
+    { label: "Pickup location", value: booking.pickupLocation ?? data.pickupLocation },
+    { label: "Return location", value: booking.returnLocation ?? (data.returnLocation || data.pickupLocation) },
     ...(status ? [{ label: "Status", value: enumLabel(status) }] : []),
+    { label: "Payment option", value: enumLabel(payment?.paymentOption) || (payNow ? "Pay Now" : "Pay at Desk") },
     ...(paymentStatus ? [{ label: "Payment", value: enumLabel(paymentStatus) }] : []),
     ...(card ? [{ label: "Card", value: card }] : []),
+    ...(transfer ? [{ label: "Airport transfer", value: [transfer.name, transferPriceLabel(transfer.price)].filter(Boolean).join(" · ") || "Included" }] : []),
   ];
+  const renterRows = [
+    { label: "Name", value: renter.name },
+    { label: "Email", value: renter.email },
+    { label: "Phone", value: renter.phone },
+    { label: "Residential address", value: renter.address },
+  ].filter((r) => r.value);
 
   const next = [
     { title: "Check your email", text: `Booking details are sent to ${data.email}.` },
@@ -107,6 +129,25 @@ export default function ConfirmationStep({ car, data, booking }: Props) {
             </div>
           )}
         </section>
+
+        <section className="mt-5 rounded-2xl border border-border p-6">
+          <h3 className="text-lg font-semibold text-foreground">Renter details</h3>
+          <dl className="mt-4 grid gap-x-8 gap-y-3 sm:grid-cols-2">
+            {renterRows.map(({ label, value }) => (
+              <div key={label} className={label === "Residential address" ? "sm:col-span-2" : undefined}>
+                <dt className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{label}</dt>
+                <dd className="break-words text-[15px] font-medium text-foreground">{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+
+        {policy && (
+          <section className="mt-5 rounded-2xl border border-border p-6">
+            <h3 className="text-lg font-semibold text-foreground">Cancellation policy</h3>
+            <p className="mt-3 whitespace-pre-line text-sm leading-6 text-muted-foreground">{policy}</p>
+          </section>
+        )}
 
         <section className="mt-5 rounded-2xl border border-border p-6">
           <h3 className="text-lg font-semibold text-foreground">What happens next?</h3>

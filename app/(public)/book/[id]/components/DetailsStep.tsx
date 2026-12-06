@@ -1,15 +1,27 @@
-import type { StepProps } from "@/lib/booking";
+import { RESIDENTIAL_ADDRESS_MAX, type StepProps } from "@/lib/booking";
+import { Notice } from "@/components/Feedback";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { useBookingExtras } from "@/hooks/use-time-slots";
-import { money } from "@/lib/format";
+import { transferHoursText, transferOffered, transferPriceLabel, withinTransferHours } from "@/lib/site-settings";
+import { cn } from "@/lib/utils";
 import FormField from "./FormField";
 import InfoNote from "./InfoNote";
 import StepCard from "./StepCard";
 
-export default function DetailsStep({ data, update, onNext, onBack }: StepProps) {
+type Props = StepProps & {
+  /** Set when the airport transfer was removed because the pickup time is outside its hours. */
+  transferNotice?: string | null;
+};
+
+export default function DetailsStep({ data, update, onNext, onBack, transferNotice }: Props) {
   const { data: catalog } = useBookingExtras();
-  const airportTransfer = catalog?.airportShuttle;
+  const transfer = catalog?.airportShuttle;
+  const showTransfer = transferOffered(transfer);
+  const inHours = withinTransferHours(transfer, data.pickupTime);
+  const hours = transferHoursText(transfer);
+  const price = transferPriceLabel(transfer?.price);
+
   return (
     <StepCard
       title="Your details"
@@ -34,6 +46,17 @@ export default function DetailsStep({ data, update, onNext, onBack }: StepProps)
             required
             value={data.lastName}
             onChange={(e) => update({ lastName: e.target.value })}
+          />
+          <FormField
+            id="residentialAddress"
+            label="Residential address"
+            placeholder="12 Example St, Launceston TAS 7250"
+            autoComplete="street-address"
+            required
+            maxLength={RESIDENTIAL_ADDRESS_MAX}
+            wrapperClassName="sm:col-span-2"
+            value={data.residentialAddress}
+            onChange={(e) => update({ residentialAddress: e.target.value })}
           />
         </div>
         <FormField
@@ -60,22 +83,30 @@ export default function DetailsStep({ data, update, onNext, onBack }: StepProps)
           third parties.
         </InfoNote>
 
-        <div className="mt-2 flex items-center justify-between gap-4 rounded-2xl border border-border bg-muted/30 p-5">
-          <div className="flex flex-col gap-1">
-            <Label htmlFor="airportShuttle" className="text-base font-semibold">
-              {airportTransfer?.name ?? "Airport transfer"}
-            </Label>
-            <span className="text-sm text-muted-foreground">
-              {airportTransfer?.description ?? "Add an airport transfer to your booking."}
-            </span>
-            {airportTransfer?.price != null && <span className="text-sm font-semibold text-foreground">{money(airportTransfer.price)}</span>}
+        {showTransfer && (
+          <div className={cn("mt-2 flex items-center justify-between gap-4 rounded-2xl border border-border bg-muted/30 p-5", !inHours && "opacity-75")}>
+            <div className="flex flex-col gap-1">
+              <Label htmlFor="airportShuttle" className="text-base font-semibold">
+                {transfer.name ?? "Airport transfer"}
+              </Label>
+              {transfer.description && <span className="text-sm text-muted-foreground">{transfer.description}</span>}
+              {hours && (
+                <span id="airportShuttle-hours" className={cn("text-sm", inHours ? "text-muted-foreground" : "font-medium text-destructive")}>
+                  {inHours ? hours : `Not available for a ${data.pickupTime} pickup. ${hours}.`}
+                </span>
+              )}
+              {price && <span className="text-sm font-semibold text-foreground">{price}</span>}
+            </div>
+            <Switch
+              id="airportShuttle"
+              checked={data.airportShuttle}
+              disabled={!inHours}
+              aria-describedby={hours ? "airportShuttle-hours" : undefined}
+              onCheckedChange={(checked) => update({ airportShuttle: checked })}
+            />
           </div>
-          <Switch
-            id="airportShuttle"
-            checked={data.airportShuttle}
-            onCheckedChange={(checked) => update({ airportShuttle: checked })}
-          />
-        </div>
+        )}
+        {transferNotice && <Notice kind="info">{transferNotice}</Notice>}
       </div>
     </StepCard>
   );

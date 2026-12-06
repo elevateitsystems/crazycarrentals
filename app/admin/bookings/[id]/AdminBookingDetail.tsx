@@ -14,8 +14,9 @@ import { useConfirm } from "@/hooks/use-confirm";
 import { useAsync } from "@/hooks/use-async";
 import { adminApi } from "@/lib/api/services";
 import type { Payment } from "@/lib/api/types";
-import { adminActions, bookingCustomer, bookingReference, bookingTotal, latestPayment } from "@/lib/booking";
+import { adminActions, bookingCustomer, bookingReference, bookingTotal, bookingTransfer, latestPayment } from "@/lib/booking";
 import { carName, enumLabel, formatDate, formatDateTime, formatTimestamp, money } from "@/lib/format";
+import { transferPriceLabel } from "@/lib/site-settings";
 
 type Action = "confirm" | "collect" | "complete" | "cancel";
 
@@ -86,7 +87,8 @@ export default function AdminBookingDetail({ id }: { id: string }) {
   const person = b.bookingPersonDetails?.[0];
   const actions = adminActions(b);
   const disabled = working;
-  const shuttle = b.airportShuttles?.find((s) => s.shuttleService);
+  // Keeps the name and price the transfer had when this booking was made.
+  const transfer = bookingTransfer(b);
 
   return (
     <Refreshing active={refreshing} className="space-y-6">
@@ -119,6 +121,7 @@ export default function AdminBookingDetail({ id }: { id: string }) {
                 ["Name", bookingCustomer(b) || "—"],
                 ["Email", person?.email ?? "—"],
                 ["Phone", person?.phoneNumber ?? "—"],
+                ["Residential address", <span key="addr" className="whitespace-pre-line break-words">{person?.residentialAddress || "—"}</span>],
                 ["Account", b.user ? `${b.user.name ?? "—"} (${b.user.email ?? "—"})` : "Guest"],
               ]}
             />
@@ -135,8 +138,11 @@ export default function AdminBookingDetail({ id }: { id: string }) {
                 ["Return", `${formatDateTime(b.returnDate, b.returnTime)}${b.returnLocation ? ` · ${b.returnLocation}` : ""}`],
                 ["Rental days", b.rentalDays ?? "—"],
                 ["Extras", b.extraServices?.length ? b.extraServices.map((e) => e.name).join(", ") : "None"],
-                ["Airport transfer (complimentary)", shuttle ? money(shuttle.price) : "No"],
-                ["Driver licence", b.driverInfo ? `${b.driverInfo.licenseState ?? ""} ${b.driverInfo.licenseNumber ?? ""} · exp. ${formatDate(b.driverInfo.licenseExpiry)}` : "—"],
+                ["Airport transfer", transfer ? [transfer.name, transferPriceLabel(transfer.price)].filter(Boolean).join(" · ") || "Yes" : "No"],
+                // No row at all when the car had no assigned driver.
+                ...(b.driverInfo
+                  ? [["Driver licence", `${b.driverInfo.licenseState ?? ""} ${b.driverInfo.licenseNumber ?? ""} · exp. ${formatDate(b.driverInfo.licenseExpiry)}`] as [string, React.ReactNode]]
+                  : []),
               ]}
             />
           </CardContent>

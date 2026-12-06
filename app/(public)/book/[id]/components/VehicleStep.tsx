@@ -2,31 +2,48 @@ import CarImage from "@/components/CarImage";
 import Link from "next/link";
 import type { Car } from "@/components/CarCard";
 import type { StepProps } from "@/lib/booking";
+import { Notice } from "@/components/Feedback";
 import { slotLabel, useTimeSlots } from "@/hooks/use-time-slots";
 import FormField, { inputStyles } from "./FormField";
 import StepCard from "./StepCard";
 
-export default function VehicleStep({ car, data, update, onNext, unavailable }: StepProps & { car: Car; unavailable?: string | null }) {
+type Props = StepProps & {
+  car: Car;
+  unavailable?: string | null;
+  /** Set when the airport transfer was removed because the new pickup time is outside its hours. */
+  transferNotice?: string | null;
+};
+
+export default function VehicleStep({ car, data, update, onNext, unavailable, transferNotice }: Props) {
   const { pickupTimes, returnTimes } = useTimeSlots();
-  const timeSelect = (id: "pickupTime" | "returnTime") => (
-    <select
-      id={id}
-      name={id}
-      required
-      value={data[id]}
-      onChange={(e) => update({ [id]: e.target.value })}
-      className={`${inputStyles} w-full border`}
-    >
-      <option value="" disabled>
-        Select time
-      </option>
-      {(id === "pickupTime" ? pickupTimes : returnTimes).map((t) => (
-        <option key={t} value={t}>
-          {slotLabel(t)}
+  const lockedReturn = data.sameReturnTime;
+  const timeSelect = (id: "pickupTime" | "returnTime") => {
+    const locked = id === "returnTime" && lockedReturn;
+    const options = id === "pickupTime" ? pickupTimes : returnTimes;
+    // A locked return time mirrors the pickup time, even if the return list doesn't contain it.
+    const shown = locked && data.pickupTime && !options.includes(data.pickupTime) ? [data.pickupTime, ...options] : options;
+    return (
+      <select
+        id={id}
+        name={id}
+        required
+        disabled={locked}
+        aria-describedby={locked ? "sameReturnTime-hint" : undefined}
+        value={data[id]}
+        onChange={(e) => update({ [id]: e.target.value })}
+        className={`${inputStyles} w-full border disabled:cursor-not-allowed disabled:opacity-70`}
+      >
+        <option value="" disabled>
+          Select time
         </option>
-      ))}
-    </select>
-  );
+        {shown.map((t) => (
+          <option key={t} value={t}>
+            {slotLabel(t)}
+          </option>
+        ))}
+      </select>
+    );
+  };
   const specs = [
     { label: "Seats", value: car.seats },
     { label: "Trans.", value: car.transmission === "Automatic" ? "Auto" : car.transmission },
@@ -112,8 +129,27 @@ export default function VehicleStep({ car, data, update, onNext, unavailable }: 
           />
           <FormField id="returnTime" label="Return time">
             {timeSelect("returnTime")}
+            <label className="flex cursor-pointer items-center gap-2 text-sm text-foreground">
+              <input
+                type="checkbox"
+                checked={lockedReturn}
+                onChange={(e) => update({ sameReturnTime: e.target.checked })}
+                className="size-4 accent-[#4f9a0e]"
+              />
+              Return at the same time
+            </label>
+            {lockedReturn && (
+              <p id="sameReturnTime-hint" className="text-xs text-muted-foreground">
+                Return time follows your pickup time.
+              </p>
+            )}
           </FormField>
         </div>
+        {transferNotice && (
+          <Notice kind="info" className="mt-5">
+            {transferNotice}
+          </Notice>
+        )}
       </div>
 
       <Link
